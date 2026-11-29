@@ -1,7 +1,17 @@
 import app from "./app";
+import config from "./config/env";
+import { initDB } from "./config/db";
 
-const port = process.env.PORT || 5000;
+const main = async () => {
+  try {
+    await initDB();
+    app.listen(config.port, () => {
+      console.log(`The Express server is running on the port ${config.port}`);
+    });
+  } catch (error) {
+    console.log("Server could not start:", error);
+    process.exit(1);
+  }
+};
 
-app.listen(port, () => {
-  console.log(`Server is running on port ${port}`);
-});
+main();
