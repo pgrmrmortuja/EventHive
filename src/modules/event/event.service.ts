@@ -1,4 +1,5 @@
 import { pool } from "../../config/db";
+import { AppError } from "../../utils/AppError";
 
 export type CreateEventPayload = {
   title: string;
@@ -9,6 +10,8 @@ export type CreateEventPayload = {
   total_seats: number;
   price: number;
 };
+
+export type UpdateEventPayload = Partial<CreateEventPayload>;
 
 const escapeLikePattern = (value: string): string => {
   return value.replace(/[\\%_]/g, "\\$&");
@@ -94,8 +97,97 @@ const getSingleEventFromDB = async (id: number) => {
   return result.rows[0] ?? null;
 };
 
+const updateEventIntoDB = async (eventId: number, userId: number, payload: UpdateEventPayload) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Lock the event row so seat changes cannot happen at the same time as bookings
+    const eventResult = await client.query(
+      "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
+      [eventId],
+    );
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    if (event.organizer_id !== userId) {
+      throw new AppError(403, "You do not have permission to update this event");
+    }
+
+    // Column names come from this fixed list, never from user input.
+    // Values always go through $1, $2, ... so the query stays safe.
+    const setClauses: string[] = [];
+    const values: unknown[] = [];
+
+    const addField = (column: string, value: unknown) => {
+      values.push(value);
+      setClauses.push(`${column} = $${values.length}`);
+    };
+
+    if (payload.title !== undefined) addField("title", payload.title);
+    if (payload.description !== undefined) addField("description", payload.description);
+    if (payload.category !== undefined) addField("category", payload.category);
+    if (payload.date !== undefined) addField("date", payload.date);
+    if (payload.location !== undefined) addField("location", payload.location);
+    if (payload.price !== undefined) addField("price", payload.price);
+
+    if (payload.total_seats !== undefined) {
+      const soldResult = await client.query(
+        `
+        SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
+        FROM bookings
+        WHERE event_id = $1 AND status = 'confirmed'
+        `,
+        [eventId],
+      );
+      const sold: number = soldResult.rows[0].sold;
+      const newAvailableSeats = payload.total_seats - sold;
+
+      if (newAvailableSeats < 0) {
+        throw new AppError(
+          400,
+          "Total seats cannot be less than the number of tickets already sold",
+        );
+      }
+
+      addField("total_seats", payload.total_seats);
+      addField("available_seats", newAvailableSeats);
+    }
+
+    setClauses.push("updated_at = NOW()");
+    values.push(eventId);
+
+    const result = await client.query(
+      `
+      UPDATE events
+      SET ${setClauses.join(", ")}
+      WHERE id = $${values.length}
+      RETURNING
+        id, title, description, category, date, location,
+        total_seats, available_seats, price, organizer_id,
+        created_at, updated_at
+      `,
+      values,
+    );
+
+    await client.query("COMMIT");
+
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
+  updateEventIntoDB,
 };
