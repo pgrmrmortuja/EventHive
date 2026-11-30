@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { eventService } from "./event.service";
-import { validateCreateEvent } from "./event.validation";
+import { isValidId, validateCreateEvent } from "./event.validation";
 import { AppError } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
 
@@ -55,6 +55,66 @@ const createEvent = async (req: Request, res: Response) => {
   }
 };
 
+const getAllEvents = async (req: Request, res: Response) => {
+  try {
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const events = await eventService.getAllEventsFromDB(search);
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Events retrieved successfully",
+      data: events,
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+const getSingleEvent = async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id);
+
+    if (!isValidId(id)) {
+      throw new AppError(400, "Invalid event id");
+    }
+
+    const event = await eventService.getSingleEventFromDB(Number(id));
+
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event retrieved successfully",
+      data: event,
+    });
+  } catch (error) {
+    if (error instanceof AppError) {
+      return sendResponse(res, {
+        statusCode: error.statusCode,
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
 export const eventController = {
   createEvent,
+  getAllEvents,
+  getSingleEvent,
 };

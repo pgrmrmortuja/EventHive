@@ -6,6 +6,9 @@ import { USER_ROLE } from "../../types";
 const router = Router();
 // /api/v1/events
 
+router.get("/", eventController.getAllEvents);
+router.get("/:id", eventController.getSingleEvent);
+
 router.post("/", auth(USER_ROLE.organizer), eventController.createEvent);
 
 export const eventRoute = router;
