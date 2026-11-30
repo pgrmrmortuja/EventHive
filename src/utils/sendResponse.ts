@@ -5,8 +5,8 @@ type TResponse<T> = {
   statusCode: number;
   success: boolean;
   message: string;
-  data?: T;
-  errors?: ErrorDetail[];
+  data?: T | undefined;
+  errors?: ErrorDetail[] | undefined;
 };
 
 const sendResponse = <T>(res: Response, payload: TResponse<T>) => {
