@@ -185,9 +185,57 @@ const updateEventIntoDB = async (eventId: number, userId: number, payload: Updat
   }
 };
 
+const deleteEventFromDB = async (eventId: number, userId: number) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Lock the event row so a booking cannot start while the event is being deleted
+    const eventResult = await client.query(
+      "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
+      [eventId],
+    );
+    const event = eventResult.rows[0];
+
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    if (event.organizer_id !== userId) {
+      throw new AppError(403, "You do not have permission to delete this event");
+    }
+
+    const confirmedResult = await client.query(
+      `
+      SELECT COUNT(*)::int AS count
+      FROM bookings
+      WHERE event_id = $1 AND status = 'confirmed'
+      `,
+      [eventId],
+    );
+    const confirmedCount: number = confirmedResult.rows[0].count;
+
+    if (confirmedCount > 0) {
+      throw new AppError(400, "Cannot delete an event that has confirmed bookings");
+    }
+
+    // Cancelled bookings of this event are removed automatically (ON DELETE CASCADE)
+    await client.query("DELETE FROM events WHERE id = $1", [eventId]);
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
   updateEventIntoDB,
+  deleteEventFromDB,
 };

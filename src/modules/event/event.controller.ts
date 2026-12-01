@@ -169,9 +169,46 @@ const updateEvent = async (req: Request, res: Response) => {
   }
 };
 
+const deleteEvent = async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Unauthorized access");
+    }
+
+    const id = String(req.params.id);
+
+    if (!isValidId(id)) {
+      throw new AppError(400, "Invalid event id");
+    }
+
+    await eventService.deleteEventFromDB(Number(id), req.user.id);
+
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event deleted successfully",
+    });
+  } catch (error) {
+    if (error instanceof AppError) {
+      return sendResponse(res, {
+        statusCode: error.statusCode,
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
 export const eventController = {
   createEvent,
   getAllEvents,
   getSingleEvent,
   updateEvent,
+  deleteEvent,
 };
