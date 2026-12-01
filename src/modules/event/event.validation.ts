@@ -88,8 +88,3 @@ export const validateCreateEvent = (body: any): ErrorDetail[] => {
 export const validateUpdateEvent = (body: any): ErrorDetail[] => {
   return validateEventFields(body, true);
 };
-
-// True for whole positive numbers only, such as "1" or "25". Rejects "abc", "0", "1.5", "-3".
-export const isValidId = (value: string): boolean => {
-  return /^[1-9]\d*$/.test(value) && Number(value) <= 2147483647;
-};

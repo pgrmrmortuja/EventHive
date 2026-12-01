@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { eventService } from "./event.service";
-import { isValidId, validateCreateEvent, validateUpdateEvent } from "./event.validation";
+import { validateCreateEvent, validateUpdateEvent } from "./event.validation";
+import { isValidId } from "../../utils/isValidId";
 import type { UpdateEventPayload } from "./event.service";
 import { AppError } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
