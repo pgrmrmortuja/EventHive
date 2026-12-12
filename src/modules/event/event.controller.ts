@@ -1,10 +1,8 @@
 import type { Request, Response } from "express";
-import { eventService } from "./event.service";
-import { validateCreateEvent, validateUpdateEvent } from "./event.validation";
-import { isValidId } from "../../utils/isValidId";
-import type { UpdateEventPayload } from "./event.service";
-import { AppError } from "../../utils/AppError";
+import { eventService, type UpdateEventPayload } from "./event.service";
+import { AppError, type ErrorDetail } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
+import { isValidId } from "../../utils/isValidId";
 
 const createEvent = async (req: Request, res: Response) => {
   try {
@@ -13,22 +11,51 @@ const createEvent = async (req: Request, res: Response) => {
     }
 
     const body = req.body ?? {};
+    const errors: ErrorDetail[] = [];
 
-    const errors = validateCreateEvent(body);
+    if (typeof body.title !== "string" || body.title.trim() === "") {
+      errors.push({ field: "title", message: "Title is required" });
+    }
+
+    if (typeof body.description !== "string" || body.description.trim() === "") {
+      errors.push({ field: "description", message: "Description is required" });
+    }
+
+    if (typeof body.category !== "string" || body.category.trim() === "") {
+      errors.push({ field: "category", message: "Category is required" });
+    }
+
+    if (typeof body.date !== "string" || !body.date.includes("T") || isNaN(Date.parse(body.date))) {
+      errors.push({ field: "date", message: "Date must be a valid ISO date" });
+    }
+
+    if (typeof body.location !== "string" || body.location.trim() === "") {
+      errors.push({ field: "location", message: "Location is required" });
+    }
+
+    if (!Number.isInteger(body.total_seats) || body.total_seats <= 0) {
+      errors.push({ field: "total_seats", message: "Total seats must be a whole number greater than 0" });
+    }
+
+    if (typeof body.price !== "number" || body.price < 0) {
+      errors.push({ field: "price", message: "Price must be 0 or greater" });
+    } else if (Number(body.price.toFixed(2)) !== body.price) {
+      errors.push({ field: "price", message: "Price can have at most 2 decimal places" });
+    }
+
     if (errors.length > 0) {
       throw new AppError(400, "Validation Error", errors);
     }
 
-    // organizer_id always comes from the token, never from the body
     const event = await eventService.createEventIntoDB(
       {
-        title: String(body.title).trim(),
-        description: String(body.description).trim(),
-        category: String(body.category).trim(),
-        date: String(body.date),
-        location: String(body.location).trim(),
-        total_seats: Number(body.total_seats),
-        price: Number(body.price),
+        title: body.title.trim(),
+        description: body.description.trim(),
+        category: body.category.trim(),
+        date: body.date,
+        location: body.location.trim(),
+        total_seats: body.total_seats,
+        price: body.price,
       },
       req.user.id,
     );
@@ -128,21 +155,65 @@ const updateEvent = async (req: Request, res: Response) => {
     }
 
     const body = req.body ?? {};
+    const errors: ErrorDetail[] = [];
 
-    const errors = validateUpdateEvent(body);
+    if (
+      body.title === undefined &&
+      body.description === undefined &&
+      body.category === undefined &&
+      body.date === undefined &&
+      body.location === undefined &&
+      body.total_seats === undefined &&
+      body.price === undefined
+    ) {
+      errors.push({ field: "body", message: "Provide at least one updatable field" });
+    }
+
+    if (body.title !== undefined && (typeof body.title !== "string" || body.title.trim() === "")) {
+      errors.push({ field: "title", message: "Title cannot be empty" });
+    }
+
+    if (body.description !== undefined && (typeof body.description !== "string" || body.description.trim() === "")) {
+      errors.push({ field: "description", message: "Description cannot be empty" });
+    }
+
+    if (body.category !== undefined && (typeof body.category !== "string" || body.category.trim() === "")) {
+      errors.push({ field: "category", message: "Category cannot be empty" });
+    }
+
+    if (body.date !== undefined && (typeof body.date !== "string" || !body.date.includes("T") || isNaN(Date.parse(body.date)))) {
+      errors.push({ field: "date", message: "Date must be a valid ISO date" });
+    }
+
+    if (body.location !== undefined && (typeof body.location !== "string" || body.location.trim() === "")) {
+      errors.push({ field: "location", message: "Location cannot be empty" });
+    }
+
+    if (body.total_seats !== undefined && (!Number.isInteger(body.total_seats) || body.total_seats <= 0)) {
+      errors.push({ field: "total_seats", message: "Total seats must be a whole number greater than 0" });
+    }
+
+    if (body.price !== undefined) {
+      if (typeof body.price !== "number" || body.price < 0) {
+        errors.push({ field: "price", message: "Price must be 0 or greater" });
+      } else if (Number(body.price.toFixed(2)) !== body.price) {
+        errors.push({ field: "price", message: "Price can have at most 2 decimal places" });
+      }
+    }
+
     if (errors.length > 0) {
       throw new AppError(400, "Validation Error", errors);
     }
 
-    // Only the fields that were sent are included, so nothing else can change
     const payload: UpdateEventPayload = {};
-    if (body.title !== undefined) payload.title = String(body.title).trim();
-    if (body.description !== undefined) payload.description = String(body.description).trim();
-    if (body.category !== undefined) payload.category = String(body.category).trim();
-    if (body.date !== undefined) payload.date = String(body.date);
-    if (body.location !== undefined) payload.location = String(body.location).trim();
-    if (body.total_seats !== undefined) payload.total_seats = Number(body.total_seats);
-    if (body.price !== undefined) payload.price = Number(body.price);
+
+    if (body.title !== undefined) payload.title = body.title.trim();
+    if (body.description !== undefined) payload.description = body.description.trim();
+    if (body.category !== undefined) payload.category = body.category.trim();
+    if (body.date !== undefined) payload.date = body.date;
+    if (body.location !== undefined) payload.location = body.location.trim();
+    if (body.total_seats !== undefined) payload.total_seats = body.total_seats;
+    if (body.price !== undefined) payload.price = body.price;
 
     const event = await eventService.updateEventIntoDB(Number(id), req.user.id, payload);
 

@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { bookingService } from "./booking.service";
-import { validateCreateBooking } from "./booking.validation";
-import { AppError } from "../../utils/AppError";
+import { AppError, type ErrorDetail } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
 import { isValidId } from "../../utils/isValidId";
 
@@ -12,16 +11,24 @@ const bookEvent = async (req: Request, res: Response) => {
     }
 
     const body = req.body ?? {};
+    const errors: ErrorDetail[] = [];
 
-    const errors = validateCreateBooking(body);
+    if (!Number.isInteger(body.event_id) || body.event_id <= 0) {
+      errors.push({ field: "event_id", message: "Event id must be a whole number greater than 0" });
+    }
+
+    if (!Number.isInteger(body.tickets_booked) || body.tickets_booked <= 0) {
+      errors.push({ field: "tickets_booked", message: "Tickets booked must be a whole number greater than 0" });
+    }
+
     if (errors.length > 0) {
       throw new AppError(400, "Validation Error", errors);
     }
 
     const booking = await bookingService.bookEventIntoDB(
       {
-        event_id: Number(body.event_id),
-        tickets_booked: Number(body.tickets_booked),
+        event_id: body.event_id,
+        tickets_booked: body.tickets_booked,
       },
       req.user.id,
     );

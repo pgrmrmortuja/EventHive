@@ -4,10 +4,6 @@ import { USER_ROLE } from "../../types";
 import { AppError, type ErrorDetail } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
 
-const isValidEmail = (email: string): boolean => {
-  return email.includes("@") && email.includes(".");
-};
-
 const signupUser = async (req: Request, res: Response) => {
   try {
     const body = req.body ?? {};
@@ -19,7 +15,7 @@ const signupUser = async (req: Request, res: Response) => {
 
     if (typeof body.email !== "string" || body.email.trim() === "") {
       errors.push({ field: "email", message: "Email is required" });
-    } else if (!isValidEmail(body.email.trim())) {
+    } else if (!body.email.includes("@") || !body.email.includes(".")) {
       errors.push({ field: "email", message: "Email format is invalid" });
     }
 
@@ -27,11 +23,7 @@ const signupUser = async (req: Request, res: Response) => {
       errors.push({ field: "password", message: "Password is required" });
     }
 
-    if (
-      body.role !== undefined &&
-      body.role !== USER_ROLE.attendee &&
-      body.role !== USER_ROLE.organizer
-    ) {
+    if (body.role !== undefined && body.role !== "attendee" && body.role !== "organizer") {
       errors.push({ field: "role", message: "Role must be attendee or organizer" });
     }
 
@@ -40,9 +32,9 @@ const signupUser = async (req: Request, res: Response) => {
     }
 
     const user = await authService.signupIntoDB({
-      name: String(body.name).trim(),
-      email: String(body.email).trim(),
-      password: String(body.password),
+      name: body.name.trim(),
+      email: body.email.trim(),
+      password: body.password,
       role: body.role ?? USER_ROLE.attendee,
     });
 
@@ -77,8 +69,6 @@ const loginUser = async (req: Request, res: Response) => {
 
     if (typeof body.email !== "string" || body.email.trim() === "") {
       errors.push({ field: "email", message: "Email is required" });
-    } else if (!isValidEmail(body.email.trim())) {
-      errors.push({ field: "email", message: "Email format is invalid" });
     }
 
     if (typeof body.password !== "string" || body.password === "") {
@@ -90,8 +80,8 @@ const loginUser = async (req: Request, res: Response) => {
     }
 
     const result = await authService.loginUserIntoDB({
-      email: String(body.email).trim(),
-      password: String(body.password),
+      email: body.email.trim(),
+      password: body.password,
     });
 
     sendResponse(res, {
