@@ -7,7 +7,8 @@ import sendResponse from "../utils/sendResponse";
 const auth = (...roles: Role[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
 
-    const token = req.headers.authorization;
+    const header = req.headers.authorization;
+    const token = header && header.startsWith("Bearer ") ? header.slice(7) : header;
 
     if (!token) {
       return res.status(401).json({

@@ -59,3 +59,16 @@ export const initDB = async () => {
     throw error;
   }
 };
+
+let dbReady: Promise<void> | null = null;
+
+export const ensureDB = () => {
+  if (!dbReady) {
+    dbReady = initDB().catch((error) => {
+      dbReady = null;
+      throw error;
+    });
+  }
+
+  return dbReady;
+};

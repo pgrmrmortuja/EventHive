@@ -1,10 +1,10 @@
 import app from "./app";
 import config from "./config/env";
-import { initDB } from "./config/db";
+import { ensureDB } from "./config/db";
 
 const main = async () => {
   try {
-    await initDB();
+    await ensureDB();
     app.listen(config.port, () => {
       console.log(`The Express server is running on the port ${config.port}`);
     });
