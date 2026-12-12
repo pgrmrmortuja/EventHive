@@ -1,15 +1,40 @@
 import type { Request, Response } from "express";
 import { authService } from "./auth.service";
-import { validateLogin, validateSignup } from "./auth.validation";
-import { USER_ROLE, type Role } from "../../types";
-import { AppError } from "../../utils/AppError";
+import { USER_ROLE } from "../../types";
+import { AppError, type ErrorDetail } from "../../utils/AppError";
 import sendResponse from "../../utils/sendResponse";
+
+const isValidEmail = (email: string): boolean => {
+  return email.includes("@") && email.includes(".");
+};
 
 const signupUser = async (req: Request, res: Response) => {
   try {
     const body = req.body ?? {};
+    const errors: ErrorDetail[] = [];
 
-    const errors = validateSignup(body);
+    if (typeof body.name !== "string" || body.name.trim() === "") {
+      errors.push({ field: "name", message: "Name is required" });
+    }
+
+    if (typeof body.email !== "string" || body.email.trim() === "") {
+      errors.push({ field: "email", message: "Email is required" });
+    } else if (!isValidEmail(body.email.trim())) {
+      errors.push({ field: "email", message: "Email format is invalid" });
+    }
+
+    if (typeof body.password !== "string" || body.password === "") {
+      errors.push({ field: "password", message: "Password is required" });
+    }
+
+    if (
+      body.role !== undefined &&
+      body.role !== USER_ROLE.attendee &&
+      body.role !== USER_ROLE.organizer
+    ) {
+      errors.push({ field: "role", message: "Role must be attendee or organizer" });
+    }
+
     if (errors.length > 0) {
       throw new AppError(400, "Validation Error", errors);
     }
@@ -18,7 +43,7 @@ const signupUser = async (req: Request, res: Response) => {
       name: String(body.name).trim(),
       email: String(body.email).trim(),
       password: String(body.password),
-      role: (body.role ?? USER_ROLE.attendee) as Role,
+      role: body.role ?? USER_ROLE.attendee,
     });
 
     sendResponse(res, {
@@ -48,8 +73,18 @@ const signupUser = async (req: Request, res: Response) => {
 const loginUser = async (req: Request, res: Response) => {
   try {
     const body = req.body ?? {};
+    const errors: ErrorDetail[] = [];
 
-    const errors = validateLogin(body);
+    if (typeof body.email !== "string" || body.email.trim() === "") {
+      errors.push({ field: "email", message: "Email is required" });
+    } else if (!isValidEmail(body.email.trim())) {
+      errors.push({ field: "email", message: "Email format is invalid" });
+    }
+
+    if (typeof body.password !== "string" || body.password === "") {
+      errors.push({ field: "password", message: "Password is required" });
+    }
+
     if (errors.length > 0) {
       throw new AppError(400, "Validation Error", errors);
     }

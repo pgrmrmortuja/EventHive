@@ -13,10 +13,6 @@ export type CreateEventPayload = {
 
 export type UpdateEventPayload = Partial<CreateEventPayload>;
 
-const escapeLikePattern = (value: string): string => {
-  return value.replace(/[\\%_]/g, "\\$&");
-};
-
 const createEventIntoDB = async (payload: CreateEventPayload, organizerId: number) => {
   const result = await pool.query(
     `
@@ -46,24 +42,7 @@ const createEventIntoDB = async (payload: CreateEventPayload, organizerId: numbe
 };
 
 const getAllEventsFromDB = async (search: string) => {
-  if (search !== "") {
-    const pattern = `%${escapeLikePattern(search)}%`;
-
-    const result = await pool.query(
-      `
-      SELECT
-        id, title, description, category, date, location,
-        total_seats, available_seats, price, organizer_id,
-        created_at, updated_at
-      FROM events
-      WHERE title ILIKE $1 OR description ILIKE $1
-      ORDER BY created_at DESC, id DESC
-      `,
-      [pattern],
-    );
-
-    return result.rows;
-  }
+  const pattern = `%${search}%`;
 
   const result = await pool.query(
     `
@@ -72,8 +51,10 @@ const getAllEventsFromDB = async (search: string) => {
       total_seats, available_seats, price, organizer_id,
       created_at, updated_at
     FROM events
+    WHERE title ILIKE $1 OR description ILIKE $1
     ORDER BY created_at DESC, id DESC
     `,
+    [pattern],
   );
 
   return result.rows;
@@ -103,7 +84,6 @@ const updateEventIntoDB = async (eventId: number, userId: number, payload: Updat
   try {
     await client.query("BEGIN");
 
-    // Lock the event row so seat changes cannot happen at the same time as bookings
     const eventResult = await client.query(
       "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
       [eventId],
@@ -118,8 +98,6 @@ const updateEventIntoDB = async (eventId: number, userId: number, payload: Updat
       throw new AppError(403, "You do not have permission to update this event");
     }
 
-    // Column names come from this fixed list, never from user input.
-    // Values always go through $1, $2, ... so the query stays safe.
     const setClauses: string[] = [];
     const values: unknown[] = [];
 
@@ -191,7 +169,6 @@ const deleteEventFromDB = async (eventId: number, userId: number) => {
   try {
     await client.query("BEGIN");
 
-    // Lock the event row so a booking cannot start while the event is being deleted
     const eventResult = await client.query(
       "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
       [eventId],
@@ -220,7 +197,6 @@ const deleteEventFromDB = async (eventId: number, userId: number) => {
       throw new AppError(400, "Cannot delete an event that has confirmed bookings");
     }
 
-    // Cancelled bookings of this event are removed automatically (ON DELETE CASCADE)
     await client.query("DELETE FROM events WHERE id = $1", [eventId]);
 
     await client.query("COMMIT");

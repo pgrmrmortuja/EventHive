@@ -6,11 +6,8 @@ export type CreateBookingPayload = {
   tickets_booked: number;
 };
 
-// Calculates price × tickets in cents (whole numbers), so floating point errors cannot happen
 const calculateTotalPrice = (price: string, tickets: number): string => {
-  const priceInCents = Math.round(Number(price) * 100);
-  const totalInCents = priceInCents * tickets;
-  return (totalInCents / 100).toFixed(2);
+  return (Number(price) * tickets).toFixed(2);
 };
 
 const bookEventIntoDB = async (payload: CreateBookingPayload, attendeeId: number) => {
@@ -19,7 +16,6 @@ const bookEventIntoDB = async (payload: CreateBookingPayload, attendeeId: number
   try {
     await client.query("BEGIN");
 
-    // Lock the event row so two bookings cannot take the same last seats at the same time
     const eventResult = await client.query(
       `
       SELECT id, organizer_id, date, price, available_seats
@@ -95,7 +91,6 @@ const getMyBookingsFromDB = async (userId: number) => {
     [userId],
   );
 
-  // The nested event object is built in JavaScript so the date keeps the .000Z format
   return result.rows.map((row) => ({
     id: row.id,
     event: {
@@ -117,7 +112,6 @@ const cancelBookingIntoDB = async (bookingId: number, userId: number) => {
   try {
     await client.query("BEGIN");
 
-    // Lock the booking row first, then the event row (same order every time, so no deadlock)
     const bookingResult = await client.query(
       `
       SELECT id, event_id, attendee_id, tickets_booked, status

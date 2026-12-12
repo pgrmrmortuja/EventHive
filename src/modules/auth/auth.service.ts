@@ -5,17 +5,6 @@ import config from "../../config/env";
 import type { Role } from "../../types";
 import { AppError } from "../../utils/AppError";
 
-type ExpiresIn = NonNullable<SignOptions["expiresIn"]>;
-
-const isUniqueViolation = (error: unknown): boolean => {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code: unknown }).code === "23505"
-  );
-};
-
 export type SignupPayload = {
   name: string;
   email: string;
@@ -39,24 +28,16 @@ const signupIntoDB = async (payload: SignupPayload) => {
 
   const hashPassword = await bcrypt.hash(payload.password, 10);
 
-  try {
-    const result = await pool.query(
-      `
-      INSERT INTO users (name, email, password, role)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, name, email, role, created_at, updated_at
-      `,
-      [payload.name, payload.email, hashPassword, payload.role],
-    );
+  const result = await pool.query(
+    `
+    INSERT INTO users (name, email, password, role)
+    VALUES ($1, $2, $3, $4)
+    RETURNING id, name, email, role, created_at, updated_at
+    `,
+    [payload.name, payload.email, hashPassword, payload.role],
+  );
 
-    return result.rows[0];
-  } catch (error) {
-    // 23505 = unique violation (two signups with the same email at the same moment)
-    if (isUniqueViolation(error)) {
-      throw new AppError(409, "Email already registered");
-    }
-    throw error;
-  }
+  return result.rows[0];
 };
 
 const loginUserIntoDB = async (payload: LoginPayload) => {
@@ -83,7 +64,7 @@ const loginUserIntoDB = async (payload: LoginPayload) => {
   };
 
   const options: SignOptions = {
-    expiresIn: config.jwt_expires_in as ExpiresIn,
+    expiresIn: config.jwt_expires_in as NonNullable<SignOptions["expiresIn"]>,
   };
 
   const token = jwt.sign(jwtPayload, config.jwt_secret, options);
