@@ -12,12 +12,6 @@ const requiredVariables = [
   "PORT",
 ];
 
-for (const name of requiredVariables) {
-  if (!process.env[name]) {
-    throw new Error(`${name} is missing in the .env file`);
-  }
-}
-
 const config = {
   port: process.env.PORT as string,
   connection_string: process.env.DATABASE_URL as string,

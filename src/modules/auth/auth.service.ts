@@ -7,6 +7,15 @@ import { AppError } from "../../utils/AppError";
 
 type ExpiresIn = NonNullable<SignOptions["expiresIn"]>;
 
+const isUniqueViolation = (error: unknown): boolean => {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === "23505"
+  );
+};
+
 export type SignupPayload = {
   name: string;
   email: string;
@@ -41,9 +50,9 @@ const signupIntoDB = async (payload: SignupPayload) => {
     );
 
     return result.rows[0];
-  } catch (error: any) {
+  } catch (error) {
     // 23505 = unique violation (two signups with the same email at the same moment)
-    if (error?.code === "23505") {
+    if (isUniqueViolation(error)) {
       throw new AppError(409, "Email already registered");
     }
     throw error;

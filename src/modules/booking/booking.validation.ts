@@ -1,8 +1,9 @@
 import type { ErrorDetail } from "../../utils/AppError";
+import type { RequestBody } from "../../types";
 
 const MAX_INT_ID = 2147483647;
 
-export const validateCreateBooking = (body: any): ErrorDetail[] => {
+export const validateCreateBooking = (body: RequestBody): ErrorDetail[] => {
   const errors: ErrorDetail[] = [];
 
   if (typeof body.event_id !== "number" || !Number.isInteger(body.event_id)) {

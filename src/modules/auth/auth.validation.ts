@@ -1,9 +1,9 @@
-import { USER_ROLE } from "../../types";
+import { USER_ROLE, type RequestBody } from "../../types";
 import type { ErrorDetail } from "../../utils/AppError";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const validateSignup = (body: any): ErrorDetail[] => {
+export const validateSignup = (body: RequestBody): ErrorDetail[] => {
   const errors: ErrorDetail[] = [];
 
   if (typeof body.name !== "string" || body.name.trim() === "") {
@@ -31,7 +31,7 @@ export const validateSignup = (body: any): ErrorDetail[] => {
   return errors;
 };
 
-export const validateLogin = (body: any): ErrorDetail[] => {
+export const validateLogin = (body: RequestBody): ErrorDetail[] => {
   const errors: ErrorDetail[] = [];
 
   if (typeof body.email !== "string" || body.email.trim() === "") {

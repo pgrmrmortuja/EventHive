@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import sendResponse from "../utils/sendResponse";
+import { AppError } from "../utils/AppError";
 
 // Runs for routes that do not exist
 export const notFound = (req: Request, res: Response) => {
@@ -11,13 +12,32 @@ export const notFound = (req: Request, res: Response) => {
 };
 
 // Catches errors that controllers do not handle, for example broken JSON bodies
+const isJsonParseError = (err: unknown): boolean => {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "type" in err &&
+    (err as { type: unknown }).type === "entity.parse.failed"
+  );
+};
+
 const globalErrorHandler = (
-  err: any,
+  err: unknown,
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  if (err?.type === "entity.parse.failed") {
+  // AppError passed here with next(error) keeps its own status code
+  if (err instanceof AppError) {
+    return sendResponse(res, {
+      statusCode: err.statusCode,
+      success: false,
+      message: err.message,
+      errors: err.errors,
+    });
+  }
+
+  if (isJsonParseError(err)) {
     return sendResponse(res, {
       statusCode: 400,
       success: false,

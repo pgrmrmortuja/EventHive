@@ -1,4 +1,5 @@
 import type { ErrorDetail } from "../../utils/AppError";
+import type { RequestBody } from "../../types";
 
 const ISO_DATE_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -24,7 +25,7 @@ const isNonEmptyString = (value: unknown): boolean => {
 };
 
 // Used by create (partial = false: every field required) and update (partial = true: only sent fields checked)
-export const validateEventFields = (body: any, partial: boolean): ErrorDetail[] => {
+export const validateEventFields = (body: RequestBody, partial: boolean): ErrorDetail[] => {
   const errors: ErrorDetail[] = [];
   const shouldCheck = (field: string): boolean => !partial || body[field] !== undefined;
 
@@ -81,10 +82,10 @@ export const validateEventFields = (body: any, partial: boolean): ErrorDetail[] 
   return errors;
 };
 
-export const validateCreateEvent = (body: any): ErrorDetail[] => {
+export const validateCreateEvent = (body: RequestBody): ErrorDetail[] => {
   return validateEventFields(body, false);
 };
 
-export const validateUpdateEvent = (body: any): ErrorDetail[] => {
+export const validateUpdateEvent = (body: RequestBody): ErrorDetail[] => {
   return validateEventFields(body, true);
 };
