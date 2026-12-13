@@ -1,5 +1,5 @@
 {
-  "name": "event-hive",
+  "name": "EventHive API",
   "version": "1.0.0",
   "description": "EventHive API built with Express.js",
   "main": "src/server.ts",
